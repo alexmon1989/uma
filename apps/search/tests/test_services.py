@@ -1,10 +1,9 @@
 from django.test import TestCase
 from unittest.mock import patch
 
-from apps.search.dataclasses import InidCode, ApplicationDocument
+from apps.search.dataclasses import InidCode
 from apps.search.services import services, application_has_sanctions
 
-from typing import List
 from datetime import datetime, timedelta
 
 
@@ -15,11 +14,6 @@ class InidCodeGetListTestCase(TestCase):
         res = services.inid_code_get_list(lang='ua')
         for item in res:
             self.assertEqual(type(item), InidCode)
-
-
-def _set_application_documents(service: services.DownloadDocumentsService,
-                               documents: List[ApplicationDocument]) -> None:
-    service.documents = documents
 
 
 class TestApplicationsCanBeIndexedTestCase(TestCase):

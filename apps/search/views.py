@@ -23,6 +23,8 @@ from .models import (
     SimpleSearchPage,
     AdvancedSearchPage,
     AppVisit,
+    OrderService,
+    OrderDocument,
 )
 from .forms import AdvancedSearchForm, SimpleSearchForm
 from uma.utils import get_client_ip
@@ -30,6 +32,7 @@ from .utils import paginate_results, get_ipc_codes_with_schedules
 from urllib.parse import parse_qs, urlparse, quote
 from celery.result import AsyncResult
 import json
+import datetime
 import mimetypes
 import six
 import apps.search.tasks as tasks
@@ -613,4 +616,34 @@ def serve_protected_media(request, file_path: str) -> HttpResponse:
     else:
         del response["Content-Type"]
 
+    return response
+
+
+def download_order_archive(request, order_id: int, file_name: str) -> HttpResponse:
+    """Віддає ZIP-архів замовлення через Nginx X-Accel-Redirect, фіксує час скачування та ініціює запис дат отримання."""
+    expected_file_name = f"docs_{order_id}.zip"
+    if file_name != expected_file_name:
+        raise Http404
+
+    order = get_object_or_404(OrderService, pk=order_id)
+    if order.user_id != request.user.pk:
+        return HttpResponseForbidden("Access denied")
+
+    if order.downloaded_at is None:
+        order.downloaded_at = datetime.datetime.now()
+        order.save(update_fields=["downloaded_at"])
+
+    if order.orderdocument_set.filter(
+        need_set_receive_date=OrderDocument.NEED_SET_RECEIVE_DATE_YES
+    ).exists():
+        tasks.set_order_documents_receive_date.delay(order.id)
+
+    user_id_str = str(order.user_id)
+    internal_path = f"OrderService/{user_id_str}/{order.id}/{expected_file_name}"
+    encoded_path = quote(internal_path, safe="/")
+
+    response = HttpResponse()
+    response["X-Accel-Redirect"] = f"/{encoded_path}"
+    response["Content-Type"] = "application/zip"
+    response["Content-Disposition"] = f'attachment; filename="{expected_file_name}"'
     return response

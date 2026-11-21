@@ -2,7 +2,8 @@ from django.urls import path
 from .views import (SimpleListView, AdvancedListView, add_filter_params, ObjectDetailView, ObjectDetailRedirectView,
                     download_docs_zipped, download_doc, download_selection, download_simple, download_advanced,
                     download_shared_docs, TransactionsSearchView, download_transactions, get_results_html,
-                    get_data_app_html, get_obj_types_with_transactions, download_details_docx)
+                    get_data_app_html, get_obj_types_with_transactions, download_details_docx,
+                    download_order_archive)
 
 app_name = 'search'
 urlpatterns = [
@@ -15,6 +16,7 @@ urlpatterns = [
     path('add_filter_params/', add_filter_params, name="add_filter_params"),
     path('download-docs/', download_docs_zipped, name="download_docs_zipped"),
     path('download-doc/<int:id_app_number>/<int:id_cead_doc>/', download_doc, name="download_doc"),
+    path('download-order/<int:order_id>/<str:file_name>', download_order_archive, name="download_order_archive"),
     path(
         'download-selection/<int:id_app_number>/',
         download_selection,

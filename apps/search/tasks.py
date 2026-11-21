@@ -17,6 +17,10 @@ from .utils import (prepare_query, sort_results, filter_results, extend_doc_flow
                     prepare_data_for_search_report, create_search_res_doc, sort_doc_flow,
                     filter_app_data, filter_bad_apps, is_str_integer)
 from .dataclasses import ServiceExecuteResult, ServiceExecuteResultError
+from apps.search.services.doc_download import (
+    DocumentSetReceiveDateService,
+    DownloadDocumentsService,
+)
 from apps.search.services.reports import ReportWriterDocxCreator
 from uma.utils import get_unique_filename, get_user_or_anonymous
 from .forms import AdvancedSearchForm, SimpleSearchForm, get_search_form
@@ -436,9 +440,15 @@ def get_order_documents(user_id: int, id_app_number: int, id_cead_doc: int | Lis
     """Возвращает название файла документа или архива с документами, заказанного(ых) через "стол заказов"."""
     if isinstance(id_cead_doc, int):
         id_cead_doc = [id_cead_doc]
-    download_service = search_services.DownloadDocumentsService()
+    download_service = DownloadDocumentsService()
     res = download_service.execute(id_cead_doc, id_app_number, user_id, ip_user, lang_code)
     return json.dumps(dataclasses.asdict(res))
+
+
+@shared_task
+def set_order_documents_receive_date(order_id: int) -> None:
+    """Запускає сервіс встановлення дат отримання для документів замовлення."""
+    DocumentSetReceiveDateService(order_id=order_id).execute()
 
 
 @shared_task
