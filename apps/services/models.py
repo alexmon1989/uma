@@ -21,6 +21,15 @@ class APIDescription(TimeStampedModel):
 
 class OriginalDocumentDownloadLog(TimeStampedModel):
     """Журнал успішних отримань (формувань) оригіналів документів з Є-Архіву."""
+    NEED_SET_RECEIVE_DATE_NO = "no"
+    NEED_SET_RECEIVE_DATE_YES = "yes"
+    NEED_SET_RECEIVE_DATE_UPDATED = "updated"
+    NEED_SET_RECEIVE_DATE_CHOICES = (
+        (NEED_SET_RECEIVE_DATE_NO, "No"),
+        (NEED_SET_RECEIVE_DATE_YES, "Yes"),
+        (NEED_SET_RECEIVE_DATE_UPDATED, "Updated"),
+    )
+
     sec_code = models.CharField(
         'Ідентифікатор документа',
         max_length=50,
@@ -47,6 +56,17 @@ class OriginalDocumentDownloadLog(TimeStampedModel):
         'Шлях до сформованого файлу',
         max_length=255,
         blank=True
+    )
+    downloaded_at = models.DateTimeField(
+        'Дата фактичного скачування',
+        null=True,
+        blank=True
+    )
+    need_set_receive_date = models.CharField(
+        'Необхідність встановлення дати отримання',
+        max_length=10,
+        choices=NEED_SET_RECEIVE_DATE_CHOICES,
+        default=NEED_SET_RECEIVE_DATE_NO
     )
 
     class Meta:

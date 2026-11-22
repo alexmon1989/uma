@@ -1,12 +1,18 @@
+import datetime
+import os
 import re
-from django.http import JsonResponse
-from django.shortcuts import render
+from urllib.parse import quote
+
+from django.http import Http404, HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, render
 from django.utils.translation import gettext as _
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
+
 from uma.utils import get_client_ip
-from .models import APIDescription
-from .tasks import get_original_document
+
+from .models import APIDescription, OriginalDocumentDownloadLog
+from .tasks import get_original_document, set_original_document_receive_date
 
 
 @ensure_csrf_cookie
@@ -36,6 +42,35 @@ def generate_original_document(request):
         user_agent=user_agent,
     )
     return JsonResponse({'task_id': task.id})
+
+
+def download_original_document_archive(
+    request, log_id: int, file_name: str
+) -> HttpResponse:
+    """Віддає ZIP-архів оригіналу документа через Nginx X-Accel-Redirect, фіксує час скачування та ініціює запис дати отримання."""
+    log = get_object_or_404(OriginalDocumentDownloadLog, pk=log_id)
+    expected_file_name = os.path.basename(log.file_path)
+    if not expected_file_name or file_name != expected_file_name:
+        raise Http404
+
+    if log.downloaded_at is None:
+        log.downloaded_at = datetime.datetime.now()
+        log.save(update_fields=["downloaded_at", "updated_at"])
+
+    if (
+        log.need_set_receive_date
+        == OriginalDocumentDownloadLog.NEED_SET_RECEIVE_DATE_YES
+    ):
+        set_original_document_receive_date.delay(log.id)
+
+    internal_path = f"original_documents/{expected_file_name}"
+    encoded_path = quote(internal_path, safe="/")
+
+    response = HttpResponse()
+    response["X-Accel-Redirect"] = f"/{encoded_path}"
+    response["Content-Type"] = "application/zip"
+    response["Content-Disposition"] = f'attachment; filename="{expected_file_name}"'
+    return response
 
 
 def api_description(request):

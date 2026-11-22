@@ -4,10 +4,20 @@ from .models import APIDescription, OriginalDocumentDownloadLog
 
 
 class OriginalDocumentDownloadLogAdmin(admin.ModelAdmin):
-    list_display = ('sec_code', 'user', 'ip_address', 'created_at')
-    list_filter = ('created_at',)
+    list_display = ('sec_code', 'user', 'ip_address', 'created_at', 'downloaded_at', 'need_set_receive_date')
+    list_filter = ('created_at', 'downloaded_at', 'need_set_receive_date')
     search_fields = ('sec_code', 'user__username', 'ip_address')
-    readonly_fields = ('sec_code', 'user', 'ip_address', 'user_agent', 'file_path', 'created_at', 'updated_at')
+    readonly_fields = (
+        'sec_code',
+        'user',
+        'ip_address',
+        'user_agent',
+        'file_path',
+        'downloaded_at',
+        'need_set_receive_date',
+        'created_at',
+        'updated_at',
+    )
 
     def has_add_permission(self, request):
         return False
