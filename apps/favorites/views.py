@@ -4,7 +4,6 @@ from django.views.decorators.http import require_POST
 from django.http import JsonResponse, HttpResponse
 from django.template.loader import render_to_string
 from django.views.generic.base import RedirectView
-from django.conf import settings
 from django.utils.translation import gettext as _
 from django.contrib import messages
 from apps.search.utils import paginate_results
@@ -22,10 +21,6 @@ class IndexView(TemplateView):
         context = super().get_context_data(**kwargs)
 
         context['favorites_ids'] = self.request.session.get('favorites_ids')
-
-        # Recaptcha
-        context['site_key'] = settings.RECAPTCHA_SITE_KEY
-        context['RECAPTCHA_ENABLED'] = settings.RECAPTCHA_ENABLED
 
         if context['favorites_ids']:
             # Создание асинхронной задачи для Celery

@@ -30,8 +30,6 @@ class OriginalDocumentViewTests(TestCase):
         response = self.client.get(self.page_url)
         self.assertEqual(response.status_code, 200)
         self.assertIn('csrftoken', response.cookies)
-        self.assertNotIn('site_key', response.context)
-        self.assertNotIn('RECAPTCHA_ENABLED', response.context)
 
     def test_get_task_endpoint_method_not_allowed(self):
         response = self.client.get(self.task_url)

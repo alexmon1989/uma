@@ -14,7 +14,6 @@ from django.views.decorators.http import require_POST
 from django.views.decorators.csrf import csrf_exempt
 from django.contrib.admin.views.decorators import user_passes_test
 from django.template.loader import render_to_string
-from django.conf import settings
 from .models import (
     ObjType,
     InidCodeSchedule,
@@ -36,7 +35,6 @@ import datetime
 import mimetypes
 import six
 import apps.search.tasks as tasks
-from apps.search.decorators import check_recaptcha
 from apps.bulletin.models import ClListOfficialBulletinsIp as Bulletin
 
 
@@ -58,10 +56,6 @@ class SimpleListView(TemplateView):
         context["page_description"] = getattr(
             page_data, f"description_{self.request.LANGUAGE_CODE}"
         )
-
-        # Recaptcha
-        context["site_key"] = settings.RECAPTCHA_SITE_KEY
-        context["RECAPTCHA_ENABLED"] = settings.RECAPTCHA_ENABLED
 
         # Параметры поиска
         context["search_parameter_types"] = list(
@@ -107,7 +101,6 @@ class SimpleListView(TemplateView):
         return context
 
 
-@check_recaptcha
 def get_results_html(request):
     """Возвращает HTML с результатами простого поиска."""
     task_id = request.GET.get("task_id", None)
@@ -178,9 +171,6 @@ class AdvancedListView(TemplateView):
         # ИНИД-коды вместе с их реестрами
         context["ipc_codes"] = get_ipc_codes_with_schedules(context["lang_code"])
 
-        # Recaptcha
-        context["site_key"] = settings.RECAPTCHA_SITE_KEY
-
         context["show_search_form"] = True
         context["initial_data"] = {"form-TOTAL_FORMS": 1}
         AdvancedSearchFormSet = formset_factory(AdvancedSearchForm)
@@ -209,8 +199,6 @@ class AdvancedListView(TemplateView):
             # Создание асинхронной задачи для Celery
             task = tasks.perform_advanced_search.delay(self.request.user.pk, get_params)
             context["task_id"] = task.id
-
-        context["RECAPTCHA_ENABLED"] = settings.RECAPTCHA_ENABLED
 
         return context
 
@@ -286,10 +274,6 @@ class ObjectDetailView(DetailView):
         # Текущий язык приложения
         context["lang_code"] = "ua" if self.request.LANGUAGE_CODE == "uk" else "en"
 
-        # Recaptcha
-        context["RECAPTCHA_ENABLED"] = settings.RECAPTCHA_ENABLED
-        context["site_key"] = settings.RECAPTCHA_SITE_KEY
-
         # Запись в лог запроса пользователя к заявке
         if not self.request.user.is_anonymous:
             AppVisit.objects.create(user=self.request.user, app=self.object)
@@ -297,7 +281,6 @@ class ObjectDetailView(DetailView):
         return context
 
 
-@check_recaptcha
 def get_data_app_html(request):
     """Возвращает HTML с данными по заявке после выполнения асинхронной задачи."""
     task_id = request.GET.get("task_id", None)
@@ -496,10 +479,6 @@ class TransactionsSearchView(TemplateView):
         # Текущий язык приложения
         context["lang_code"] = "ua" if self.request.LANGUAGE_CODE == "uk" else "en"
 
-        # Recaptcha
-        context["RECAPTCHA_ENABLED"] = settings.RECAPTCHA_ENABLED
-        context["site_key"] = settings.RECAPTCHA_SITE_KEY
-
         context["initial_data"] = dict()
         context["is_search"] = False
         context["show_search_form"] = True
@@ -551,7 +530,6 @@ def download_transactions(request, format_: str):
     return JsonResponse({"task_id": task.id})
 
 
-@check_recaptcha
 def get_task_info(request):
     """Возвращает JSON с результатами выполнения асинхронного задания."""
     task_id = request.GET.get("task_id", None)

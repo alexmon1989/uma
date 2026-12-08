@@ -38,7 +38,6 @@
         props: {
             initial: Object,
             langCode: String,
-            recaptchaEnabled: Boolean,
         },
         data() {
             return {
@@ -104,33 +103,15 @@
 
             // Получает статус и результат выполнения задачи
             getTaskInfo: function (taskId) {
-
-                if (this.recaptchaEnabled) {
-                    let siteKey = document.querySelector('meta[name="site-key"]').content;
-
-                    return grecaptcha.execute(siteKey, {action: 'gettransactiontypes'}).then(function (token) {
-                        return axios
-                            .get('/search/get-task-info/', {
-                                params: {
-                                    task_id: taskId,
-                                    token: token,
-                                }
-                            })
-                            .then(response => {
-                                return response.data['result'];
-                            });
+                return axios
+                    .get('/search/get-task-info/', {
+                        params: {
+                            task_id: taskId,
+                        }
+                    })
+                    .then(response => {
+                        return response.data['result'];
                     });
-                } else {
-                    return axios
-                        .get('/search/get-task-info/', {
-                            params: {
-                                task_id: taskId,
-                            }
-                        })
-                        .then(response => {
-                            return response.data['result'];
-                        });
-                }
             }
         },
         computed: {
