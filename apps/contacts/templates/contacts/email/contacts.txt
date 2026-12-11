@@ -1,0 +1,20 @@
+{% autoescape off %}Повідомлення користувача сервісу (СІС УКРНОІВІ)
+================================================
+
+Ім'я: {{ username }}
+E-Mail: {{ email }}
+{% if subject %}Тема: {{ subject }}
+{% endif %}
+Повідомлення:
+{{ message }}
+
+------------------------------------------------
+Технічні відомості:
+ID звернення: {{ request_id }}
+Дата та час: {{ submitted_at|date:"d.m.Y H:i:s" }}
+{% if ip_address %}IP-адреса: {{ ip_address }}
+{% endif %}{% if user_id %}ID користувача: {{ user_id }}
+{% endif %}
+--
+СІС УКРНОІВІ | https://sis.nipo.gov.ua/
+{% endautoescape %}
