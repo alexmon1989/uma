@@ -314,6 +314,7 @@
                 {% for image in design_specimen_details.DesignSpecimen %}
                     <div class="text-center">
                         <img class="img-fluid u-block-hover__main--zoom-v1"
+                             loading="lazy"
                              src="{{ hit.Document.filesPath|get_image_url:image.SpecimenFilename }}"
                              alt="">
                         {% if image.SpecimenIndex %}
@@ -336,6 +337,7 @@
                            data-fancybox="lightbox-gallery-13-1-hidden"
                            data-src="{{ hit.Document.filesPath|get_image_url:image.SpecimenFilename }}">
                             <img class="img-fluid u-block-hover__main--zoom-v1"
+                                 loading="lazy"
                                  src="{{ hit.Document.filesPath|get_image_url:image.SpecimenFilename }}" alt="">
                             {% if image.SpecimenIndex %}
                                 <strong class="h5 d-block w-100 u-bg-overlay__inner g-absolute-centered g-px-20 g-font-weight-400 g-color-white g-mt-10"> {{ image.SpecimenIndex }} </strong>

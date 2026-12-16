@@ -385,7 +385,10 @@ $(function () {
         e.preventDefault();
 
         let content = document.getElementById('biblio-data').cloneNode(true);
-        let headHtml = document.getElementsByTagName('head')[0].innerHTML;
+        let head = document.getElementsByTagName('head')[0].cloneNode(true);
+        head.querySelectorAll('script').forEach(function (el) {
+            el.remove();
+        });
 
         // Удаление ссылок, которые не являются изображениями
         let elements = content.querySelectorAll('a:not(.js-fancybox)');
@@ -413,28 +416,38 @@ $(function () {
         // Отображение элементов для печати
         let elementsForPrint = content.querySelectorAll(".for-print");
         elementsForPrint.forEach(function(el) {
-          el.style.display = 'block';
+            el.style.display = 'block';
         });
 
         // Скрытие элементов, не предназначенных для печати
         let elementsNotForPrint = content.querySelectorAll(".noprint");
         elementsNotForPrint.forEach(function(el) {
-          el.style.display = 'none';
+            el.style.display = 'none';
+        });
+
+        // Отключение ленивой загрузки изображений для печати
+        content.querySelectorAll('img[loading="lazy"]').forEach(function(img) {
+            if (!img.closest('.noprint')) {
+                img.removeAttribute('loading');
+            }
         });
 
         let myWindow = window.open('', 'Print', 'height=600,width=800');
+        if (!myWindow) {
+            return;
+        }
 
-        console.log(content.innerHTML);
-
-        myWindow.document.write('<html>' + headHtml);
+        myWindow.document.write('<!DOCTYPE html><html><head>' + head.innerHTML + '</head>');
         myWindow.document.write('<body>' + content.innerHTML + '</body></html>');
 
-        myWindow.document.close();
-        myWindow.focus();
-        setTimeout(function () {
+        myWindow.onload = function () {
+            myWindow.onafterprint = function () {
+                myWindow.close();
+            };
+            myWindow.focus();
             myWindow.print();
-            myWindow.close();
-        }, 1000);
+        };
+        myWindow.document.close();
     });
 
     // Добавление/удаление объектов из избранного
