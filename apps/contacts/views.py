@@ -1,8 +1,9 @@
-from django.http import JsonResponse
+from django.http import HttpRequest, JsonResponse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from django.views.decorators.csrf import ensure_csrf_cookie
-from django.views.generic import FormView
+from django.views.decorators.http import require_POST
+from django.views.generic import TemplateView
 
 from uma.utils import get_client_ip
 
@@ -16,12 +17,11 @@ from .services import (
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
-class ContactView(FormView):
-    """Відображає сторінку контактів та обробляє форму зворотного зв'язку."""
+class ContactView(TemplateView):
+    """Відображає сторінку контактів."""
 
     template_name = "contacts/contacts.html"
-    form_class = ContactForm
-    http_method_names = ["get", "post"]
+    http_method_names = ["get"]
 
     _SUPPORTED_LANGS = ("uk", "en")
     _LOCALIZED_FIELDS = (
@@ -31,33 +31,6 @@ class ContactView(FormView):
         "operating_mode",
         "lunch_break",
     )
-
-    def form_valid(self, form: ContactForm) -> JsonResponse:
-        message_data = ContactMessageData(
-            username=form.cleaned_data["username"],
-            email=form.cleaned_data["email"],
-            subject=form.cleaned_data["subject"],
-            message=form.cleaned_data["message"],
-            ip_address=get_client_ip(self.request),
-            user_id=(
-                self.request.user.pk if self.request.user.is_authenticated else None
-            ),
-        )
-        try:
-            ContactEmailService(message_data).send()
-        except ContactEmailDeliveryError:
-            return JsonResponse(
-                {
-                    "error": _(
-                        "Не вдалося надіслати повідомлення. Спробуйте пізніше."
-                    )
-                },
-                status=503,
-            )
-        return JsonResponse({"status": "ok"}, status=200)
-
-    def form_invalid(self, form: ContactForm) -> JsonResponse:
-        return JsonResponse({"errors": form.errors}, status=400)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -75,3 +48,32 @@ class ContactView(FormView):
                 else ""
             )
         return context
+
+
+@require_POST
+def send_contact_message(request: HttpRequest) -> JsonResponse:
+    """Обробляє відправку повідомлення з форми зворотного зв'язку."""
+    form = ContactForm(request.POST)
+    if not form.is_valid():
+        return JsonResponse({"errors": form.errors}, status=400)
+
+    message_data = ContactMessageData(
+        username=form.cleaned_data["username"],
+        email=form.cleaned_data["email"],
+        subject=form.cleaned_data["subject"],
+        message=form.cleaned_data["message"],
+        ip_address=get_client_ip(request),
+        user_id=request.user.pk if request.user.is_authenticated else None,
+    )
+    try:
+        ContactEmailService(message_data).send()
+    except ContactEmailDeliveryError:
+        return JsonResponse(
+            {
+                "error": _(
+                    "Не вдалося надіслати повідомлення. Спробуйте пізніше."
+                )
+            },
+            status=503,
+        )
+    return JsonResponse({"status": "ok"}, status=200)

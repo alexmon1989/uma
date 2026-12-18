@@ -2977,3 +2977,25 @@ msgstr "Authentication with username and password is disabled."
 msgid "Довжина ідентифікатора документу невірна"
 msgstr "Invalid document identifier length"
 
+#: apps/contacts/validators.py:49
+msgid "Поле не може містити переноси рядків."
+msgstr "This field cannot contain line breaks."
+
+#: apps/contacts/validators.py:60 apps/contacts/validators.py:66
+msgid "E-Mail містить недопустимі символи."
+msgstr "E-Mail contains invalid characters."
+
+#: apps/contacts/forms.py:51
+#, python-format
+msgid "Ім'я має містити щонайменше %(limit_value)d символи."
+msgstr "Name must be at least %(limit_value)d characters long."
+
+#: apps/contacts/forms.py:81
+#, python-format
+msgid "Мінімальна довжина повідомлення має складати не менше %(limit_value)d символів."
+msgstr "The minimum message length must be at least %(limit_value)d characters."
+
+#: apps/contacts/views.py:72
+msgid "Не вдалося надіслати повідомлення. Спробуйте пізніше."
+msgstr "Failed to send message. Please try again later."
+

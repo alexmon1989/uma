@@ -1,5 +1,6 @@
-import six
 import datetime
+import ipaddress
+import six
 from django.contrib.auth.models import User, AnonymousUser
 
 try:
@@ -36,11 +37,17 @@ def get_user_or_anonymous(user_id):
     return user
 
 
-def get_client_ip(request):
-    """Возвращает IP-адрес пользователя."""
-    x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-    if x_forwarded_for:
-        ip = x_forwarded_for.split(',')[0].strip()
-    else:
-        ip = request.META.get('REMOTE_ADDR')
-    return ip
+def get_client_ip(request) -> str | None:
+    """Повертає валідовану IP-адресу клієнта (пріоритет X-Real-IP від Nginx, далі REMOTE_ADDR)."""
+    for header in ("HTTP_X_REAL_IP", "REMOTE_ADDR"):
+        raw_value = request.META.get(header)
+        if not raw_value:
+            continue
+        candidate = raw_value.strip()
+        if not candidate:
+            continue
+        try:
+            return str(ipaddress.ip_address(candidate))
+        except ValueError:
+            continue
+    return None

@@ -43,7 +43,7 @@ class ContactEmailService:
         self.data = data
 
     def get_recipients(self) -> list[str]:
-        """Повертає дедуплікований список email-отримувачів із налаштувань сторінки контактів."""
+        """Повертає список email-отримувачів із налаштувань сторінки контактів."""
         contacts_page = ContactsPage.objects.first()
         if contacts_page is None:
             logger.warning(
@@ -52,23 +52,15 @@ class ContactEmailService:
             )
             return []
 
-        raw_emails = (
-            contacts_page.form_email_1,
-            contacts_page.form_email_2,
-            contacts_page.form_email_3,
-        )
-        recipients: list[str] = []
-        seen: set[str] = set()
-        for raw_email in raw_emails:
-            if not raw_email:
-                continue
-            cleaned = raw_email.strip()
-            if not cleaned or "\r" in cleaned or "\n" in cleaned:
-                continue
-            normalized_key = cleaned.lower()
-            if normalized_key not in seen:
-                seen.add(normalized_key)
-                recipients.append(cleaned)
+        recipients = [
+            email
+            for email in (
+                contacts_page.form_email_1,
+                contacts_page.form_email_2,
+                contacts_page.form_email_3,
+            )
+            if email
+        ]
 
         if not recipients:
             logger.warning(

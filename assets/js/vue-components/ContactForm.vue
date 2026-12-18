@@ -6,7 +6,7 @@
                 {{ translations.errorsFounded }}
             </h4>
             <ul class="u-alert-list g-mt-10">
-                <li v-for="(error, index) in serverErrors" :key="index">{{error.message}}</li>
+                <li v-for="(error, index) in serverErrors" :key="index">{{ error }}</li>
             </ul>
         </div>
 
@@ -72,7 +72,6 @@
                 username: '',
                 email: '',
                 subject: '',
-                phone: '',
                 message: '',
                 sended: false,
                 processing: false,
@@ -84,6 +83,8 @@
                     subject: gettext('Тема'),
                     message: gettext('Повідомлення'),
                     sendMessage: gettext('Відправити повідомлення'),
+                    serverError: gettext('Помилка звернення до сервера. Спробуйте, будь-ласка, пізніше.'),
+                    rateLimitError: gettext('Забагато запитів. Будь-ласка, зачекайте перед повторною спробою.'),
                     validationErrors: {
                         required: gettext('Обов\'язкове поле для заповнення'),
                         email: gettext('Введіть вірну E-Mail адресу'),
@@ -93,29 +94,64 @@
             }
         },
         methods: {
+            formatValidationErrors(errors) {
+                const fieldLabels = {
+                    username: this.translations.username,
+                    email: 'Email',
+                    subject: this.translations.subject,
+                    message: this.translations.message,
+                };
+                const result = [];
+                Object.keys(errors).forEach(field => {
+                    const messages = errors[field];
+                    if (!Array.isArray(messages)) return;
+                    const label = fieldLabels[field];
+                    messages.forEach(msg => {
+                        result.push(label ? `${label}: ${msg}` : msg);
+                    });
+                });
+                return result;
+            },
+            extractServerErrors(error) {
+                const response = error && error.response;
+                if (!response) {
+                    return [this.translations.serverError];
+                }
+                if (response.status === 429) {
+                    return [this.translations.rateLimitError];
+                }
+                const data = response.data || {};
+                if (data.errors) {
+                    const validationErrors = this.formatValidationErrors(data.errors);
+                    return validationErrors.length ? validationErrors : [this.translations.serverError];
+                }
+                if (data.error) {
+                    return [data.error];
+                }
+                return [this.translations.serverError];
+            },
             sendMessage() {
                 this.serverErrors = [];
                 this.$validator.validateAll().then(result => {
-                    if (result) {
-                        this.processing = true;
-                        axios.post('/' + this.langCode + '/contacts/', qs.stringify({
-                            username: this.username,
-                            email: this.email,
-                            subject: this.subject,
-                            message: this.message,
-                        }))
-                            .then(() => {
-                                this.serverErrors = [];
-                                this.sended = true;
-                                this.processing = false;
-                            })
-                            .catch(e => {
-                                this.serverErrors.push(e);
-                                this.processing = false;
-                            });
-                    }
+                    if (!result) return;
+                    this.processing = true;
+                    axios.post('/contacts/send/', qs.stringify({
+                        username: this.username,
+                        email: this.email,
+                        subject: this.subject,
+                        message: this.message,
+                    }))
+                        .then(() => {
+                            this.serverErrors = [];
+                            this.sended = true;
+                            this.processing = false;
+                        })
+                        .catch(e => {
+                            this.serverErrors = this.extractServerErrors(e);
+                            this.processing = false;
+                        });
                 });
-            }
+            },
         }
     }
 </script>

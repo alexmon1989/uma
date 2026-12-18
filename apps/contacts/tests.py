@@ -6,8 +6,10 @@ from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.exceptions import ValidationError
 from django.core.mail import BadHeaderError
-from django.test import Client, TestCase, override_settings
+from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
+
+from uma.utils import get_client_ip
 
 from .forms import ContactForm
 from .models import ContactsPage
@@ -179,10 +181,10 @@ class ContactEmailServiceTests(TestCase):
         defaults.update(overrides)
         return ContactMessageData(**defaults)
 
-    def test_send_builds_secure_multipart_email_with_deduped_recipients(self):
+    def test_send_builds_secure_multipart_email(self):
         ContactsPage.objects.create(
             form_email_1="admin@nipo.gov.ua",
-            form_email_2="ADMIN@nipo.gov.ua",
+            form_email_2="",
             form_email_3="support@nipo.gov.ua",
         )
 
@@ -253,7 +255,8 @@ class ContactEmailServiceTests(TestCase):
 class ContactViewTests(TestCase):
     def setUp(self):
         self.client = Client(enforce_csrf_checks=True)
-        self.url = reverse("contacts:contacts")
+        self.page_url = reverse("contacts:contacts")
+        self.send_url = reverse("contacts_send")
         self.valid_payload = {
             "username": "Тестовий Користувач",
             "email": "tester@example.com",
@@ -262,20 +265,32 @@ class ContactViewTests(TestCase):
         }
 
     def _get_csrf_token(self) -> str:
-        response = self.client.get(self.url)
+        response = self.client.get(self.page_url)
         self.assertEqual(response.status_code, 200)
         self.assertIn("csrftoken", response.cookies)
         return response.cookies["csrftoken"].value
 
-    def test_get_ensures_csrf_cookie_and_is_readonly_when_contacts_page_missing(self):
+    def test_send_endpoint_is_language_independent(self):
+        self.assertEqual(self.send_url, "/contacts/send/")
+
+    def test_get_page_ensures_csrf_cookie_and_is_readonly_when_contacts_page_missing(self):
         self.assertEqual(ContactsPage.objects.count(), 0)
-        response = self.client.get(self.url)
+        response = self.client.get(self.page_url)
         self.assertEqual(response.status_code, 200)
         self.assertIn("csrftoken", response.cookies)
         self.assertEqual(ContactsPage.objects.count(), 0)
 
+    def test_post_to_page_url_is_not_allowed(self):
+        csrf_token = self._get_csrf_token()
+        response = self.client.post(
+            self.page_url,
+            self.valid_payload,
+            HTTP_X_CSRFTOKEN=csrf_token,
+        )
+        self.assertEqual(response.status_code, 405)
+
     def test_post_without_csrf_token_is_forbidden(self):
-        response = self.client.post(self.url, self.valid_payload)
+        response = self.client.post(self.send_url, self.valid_payload)
         self.assertEqual(response.status_code, 403)
 
     def test_post_valid_payload_sends_email_and_returns_json_ok(self):
@@ -285,22 +300,25 @@ class ContactViewTests(TestCase):
 
         csrf_token = self._get_csrf_token()
         response = self.client.post(
-            self.url,
+            self.send_url,
             self.valid_payload,
             HTTP_X_CSRFTOKEN=csrf_token,
-            REMOTE_ADDR="192.168.10.25",
+            HTTP_X_FORWARDED_FOR="1.2.3.4, 192.168.10.25",
+            HTTP_X_REAL_IP="192.168.10.25",
+            REMOTE_ADDR="127.0.0.1",
         )
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ok"})
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("192.168.10.25", mail.outbox[0].body)
+        self.assertNotIn("1.2.3.4", mail.outbox[0].body)
         self.assertIn(f"ID користувача: {user.pk}", mail.outbox[0].body)
 
     def test_post_invalid_payload_returns_400_with_field_errors(self):
         csrf_token = self._get_csrf_token()
         response = self.client.post(
-            self.url,
+            self.send_url,
             {
                 "username": "A",
                 "email": "bad?cc=evil@example.com",
@@ -325,7 +343,7 @@ class ContactViewTests(TestCase):
     def test_post_delivery_error_returns_503_without_leak(self, mock_send):
         csrf_token = self._get_csrf_token()
         response = self.client.post(
-            self.url,
+            self.send_url,
             self.valid_payload,
             HTTP_X_CSRFTOKEN=csrf_token,
         )
@@ -336,12 +354,58 @@ class ContactViewTests(TestCase):
         self.assertNotIn("SMTP error", payload["error"])
         mock_send.assert_called_once()
 
-    def test_disallowed_http_methods_return_405(self):
+    def test_disallowed_http_methods_on_send_endpoint_return_405(self):
         csrf_token = self._get_csrf_token()
-        for method in ("put", "delete"):
+        for method in ("get", "put", "delete"):
             with self.subTest(method=method):
                 response = getattr(self.client, method)(
-                    self.url,
+                    self.send_url,
                     HTTP_X_CSRFTOKEN=csrf_token,
                 )
                 self.assertEqual(response.status_code, 405)
+
+
+class GetClientIpTests(TestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+
+    def test_prefers_x_real_ip_and_ignores_spoofed_x_forwarded_for(self):
+        request = self.factory.post(
+            "/contacts/send/",
+            HTTP_X_FORWARDED_FOR="1.2.3.4, 203.0.113.50",
+            HTTP_X_REAL_IP=" 203.0.113.50 ",
+            REMOTE_ADDR="127.0.0.1",
+        )
+        self.assertEqual(get_client_ip(request), "203.0.113.50")
+
+    def test_falls_back_to_remote_addr_when_x_real_ip_missing(self):
+        request = self.factory.post(
+            "/contacts/send/",
+            HTTP_X_FORWARDED_FOR="1.2.3.4",
+            REMOTE_ADDR="192.168.1.100",
+        )
+        self.assertEqual(get_client_ip(request), "192.168.1.100")
+
+    def test_ignores_invalid_x_real_ip_and_falls_back_to_remote_addr(self):
+        for invalid in ("not-an-ip", "1.2.3.4, 5.6.7.8", "1.2.3.4; evil", "   "):
+            with self.subTest(invalid=invalid):
+                request = self.factory.post(
+                    "/contacts/send/",
+                    HTTP_X_REAL_IP=invalid,
+                    REMOTE_ADDR="10.0.0.5",
+                )
+                self.assertEqual(get_client_ip(request), "10.0.0.5")
+
+    def test_supports_ipv6_normalization(self):
+        request = self.factory.post(
+            "/contacts/send/",
+            HTTP_X_REAL_IP="2001:0db8:0000:0000::0001",
+            REMOTE_ADDR="127.0.0.1",
+        )
+        self.assertEqual(get_client_ip(request), "2001:db8::1")
+
+    def test_returns_none_when_headers_missing_or_invalid(self):
+        request = self.factory.post("/contacts/send/")
+        request.META["HTTP_X_REAL_IP"] = "garbage"
+        request.META["REMOTE_ADDR"] = "invalid"
+        self.assertIsNone(get_client_ip(request))
