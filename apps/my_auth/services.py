@@ -128,6 +128,7 @@ class IITProxyService:
         "root-test.czo.gov.ua",
         "ca-test.czo.gov.ua",
         "apiext.pumb.ua",
+        "ca.novapay.ua",
     }
 
     CACHE_KEY_PREFIX = "iit_proxy_known_hosts"
