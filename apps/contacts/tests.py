@@ -8,6 +8,7 @@ from django.core.exceptions import ValidationError
 from django.core.mail import BadHeaderError
 from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
+from django.utils import translation
 
 from uma.utils import get_client_ip
 
@@ -256,7 +257,7 @@ class ContactViewTests(TestCase):
     def setUp(self):
         self.client = Client(enforce_csrf_checks=True)
         self.page_url = reverse("contacts:contacts")
-        self.send_url = reverse("contacts_send")
+        self.send_url = reverse("contacts:send")
         self.valid_payload = {
             "username": "Тестовий Користувач",
             "email": "tester@example.com",
@@ -270,8 +271,23 @@ class ContactViewTests(TestCase):
         self.assertIn("csrftoken", response.cookies)
         return response.cookies["csrftoken"].value
 
-    def test_send_endpoint_is_language_independent(self):
-        self.assertEqual(self.send_url, "/contacts/send/")
+    def test_send_endpoint_respects_url_language_prefix(self):
+        with translation.override("uk"):
+            self.assertEqual(reverse("contacts:send"), "/uk/contacts/send/")
+        with translation.override("en"):
+            en_send_url = reverse("contacts:send")
+            self.assertEqual(en_send_url, "/en/contacts/send/")
+
+        csrf_token = self._get_csrf_token()
+        response = self.client.post(
+            en_send_url,
+            {},
+            HTTP_X_CSRFTOKEN=csrf_token,
+            HTTP_ACCEPT_LANGUAGE="uk",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.headers.get("Content-Language"), "en")
+        self.assertIn("This field is required.", response.json()["errors"]["username"])
 
     def test_get_page_ensures_csrf_cookie_and_is_readonly_when_contacts_page_missing(self):
         self.assertEqual(ContactsPage.objects.count(), 0)

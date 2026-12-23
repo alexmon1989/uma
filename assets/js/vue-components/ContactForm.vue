@@ -135,7 +135,7 @@
                 this.$validator.validateAll().then(result => {
                     if (!result) return;
                     this.processing = true;
-                    axios.post('/contacts/send/', qs.stringify({
+                    axios.post('/' + this.langCode + '/contacts/send/', qs.stringify({
                         username: this.username,
                         email: this.email,
                         subject: this.subject,

@@ -34,7 +34,6 @@ from apps.favorites.views import add_or_remove
 from apps.payments.views import OrderCreateAPIView, OrderStatusAPIView
 from apps.my_auth.views import proxy_handler_view
 from apps.services.views import generate_original_document
-from apps.contacts.views import send_contact_message
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -88,11 +87,6 @@ urlpatterns += [
         "services/original-document/create-task/",
         generate_original_document,
         name="generate_original_document",
-    ),
-    path(
-        "contacts/send/",
-        send_contact_message,
-        name="contacts_send",
     ),
 ]
 
